@@ -52,15 +52,20 @@ const calData = [
     {"nit":"99 y 00","fecha":"26 de octubre del 2026"}
 ];
 
-// Render table
-const tbody = document.getElementById('calTableBody');
-calData.forEach((row, i) => {
+// Render calendar — split into 2 independent tables (compact layout)
+function renderCalTable(tbodyId, data) {
+    const tbody = document.getElementById(tbodyId);
+    data.forEach(row => {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td>${row.nit}</td><td>${row.fecha}</td>`;
     tbody.appendChild(tr);
-});
+    });
+}
+const calHalf = Math.ceil(calData.length / 2);
+renderCalTable('calTableBody1', calData.slice(0, calHalf));
+renderCalTable('calTableBody2', calData.slice(calHalf));
 
-// NIT lookup
+// Cédula lookup — toma automáticamente los últimos dos dígitos
 function consultarNIT() {
     const raw = document.getElementById('nitInput').value.trim();
     const resultDiv = document.getElementById('nitResult');
@@ -68,51 +73,72 @@ function consultarNIT() {
     resultDiv.style.display = 'none';
     return;
     }
-    const val = parseInt(raw, 10);
-    if (isNaN(val) || val < 0 || val > 99) {
+
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) {
     resultDiv.className = 'nit-result not-found';
-    resultDiv.innerHTML = '⚠️ Por favor ingresa un número entre 00 y 99.';
+    resultDiv.innerHTML = 'Por favor ingresa un número de cédula válido.';
     resultDiv.style.display = 'block';
     return;
     }
 
+    const lastTwo = digits.slice(-2);
+    const val = parseInt(lastTwo, 10);
+
     // Find matching row
     let found = null;
-    let foundIdx = -1;
-    calData.forEach((row, i) => {
+    calData.forEach(row => {
     const parts = row.nit.split(' y ');
     const lo = parseInt(parts[0]);
     const hi = parseInt(parts[1]);
     if (val >= lo && val <= hi) {
         found = row;
-        foundIdx = i;
     }
     });
 
     // Handle 00
     if (val === 0 && !found) {
     found = calData[calData.length - 1];
-    foundIdx = calData.length - 1;
     }
-
-    // Clear highlights
-    document.querySelectorAll('.cal-table tbody tr').forEach(r => r.classList.remove('highlight-row'));
 
     if (found) {
     resultDiv.className = 'nit-result found';
-    resultDiv.innerHTML = `✅ NIT terminado en <strong>${String(val).padStart(2,'0')}</strong>: tu fecha límite es <strong>${found.fecha}</strong>.`;
-    resultDiv.style.display = 'block';
-    // Highlight row
-    const rows = document.querySelectorAll('.cal-table tbody tr');
-    if (rows[foundIdx]) {
-        rows[foundIdx].classList.add('highlight-row');
-        rows[foundIdx].scrollIntoView({behavior:'smooth', block:'nearest'});
-    }
+    resultDiv.innerHTML = `
+      <div class="nit-result-header">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white" width="15" height="15"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>
+        Declaración de Renta 2026 · Fecha límite
+      </div>
+      <div class="nit-result-body">
+        <div class="nit-result-row">
+          <span class="nit-result-label">Cédula terminada en</span>
+          <span class="nit-result-value">${lastTwo.padStart(2,'0')}</span>
+        </div>
+        <div class="nit-result-row">
+          <span class="nit-result-label">Fecha límite para declarar</span>
+          <span class="nit-result-value nit-result-date">${found.fecha}</span>
+        </div>
+      </div>
+      <div class="nit-result-warning">
+        <div class="nit-result-warning-title">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          Sanción por extemporaneidad
+        </div>
+        <p>La sanción mínima por no presentar tu declaración a tiempo es de <strong>$523.740</strong> (10 UVT) — la asumes aunque no tengas impuesto a cargo. Agiliza la recolección de tus documentos: <a href="#documentos">ver documentos requeridos ↓</a></p>
+      </div>
+      <div class="nit-result-signature">
+        <img src="assets/Solo-LOGO-NPG.jpg" alt="Nelson Posso Guzmán" class="nit-result-signature-logo" />
+        <div class="nit-result-signature-text">
+          <p>Atentamente,</p>
+          <p><strong>Nelson Posso Guzmán</strong></p>
+          <p>Contador Público · Asesoría Tributaria</p>
+        </div>
+      </div>
+    `;
     } else {
     resultDiv.className = 'nit-result not-found';
-    resultDiv.innerHTML = '❌ No se encontró fecha para ese dígito. Verifica tu NIT en el RUT.';
-    resultDiv.style.display = 'block';
+    resultDiv.innerHTML = 'No se encontró fecha para ese dígito. Verifica tu número de cédula.';
     }
+    resultDiv.style.display = 'block';
 }
 
 // Allow Enter key
